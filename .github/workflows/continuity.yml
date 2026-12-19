@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/continuity.yml','continuity/**']
+    paths: ['.github/workflows/continuity.yml','continuity/src/**','continuity/test.mjs','continuity/Cargo.toml']
 permissions:
   contents: read
 concurrency: final-continuity
@@ -28,7 +28,7 @@ jobs:
           export PATH="$RUNNER_TEMP/solana-release/bin:$PATH"
           echo "$RUNNER_TEMP/solana-release/bin" >> "$GITHUB_PATH"
           solana --version
-          cargo build-sbf
+          cargo build-sbf --tools-version v1.58 --arch v3
       - name: Verify network and deploy disposable test program
         env:
           RPC: https://edgenet.solana.com
@@ -40,7 +40,7 @@ jobs:
           sol() { solana -u "$RPC" -k "$key" "$@"; }
           test "$(sol genesis-hash)" = wnK3YuJPu95kQmNkCsSNZVphQBANPDxqXVrwBQndFWk
           sol airdrop 5
-          sol program deploy --use-rpc --final target/deploy/continuity.so > "$RUNNER_TEMP/deploy.log" 2>&1 || { grep '^Error:' "$RUNNER_TEMP/deploy.log" | head -c 500; exit 1; }
+          sol program deploy --use-rpc --final target/deploy/continuity.so > "$RUNNER_TEMP/deploy.log" 2>&1 || { grep -E '^Error:|Program log:|ELF error|Program failed|LoaderError' "$RUNNER_TEMP/deploy.log" | head -c 500; exit 1; }
           echo "PROGRAM=$(solana-keygen pubkey target/deploy/continuity-keypair.json)" >> "$GITHUB_ENV"
       - name: Check rotation and payments
         run: |
