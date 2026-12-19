@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/continuity.yml','continuity/src/**','continuity/test.mjs','continuity/Cargo.toml']
+    paths: ['.github/workflows/continuity.yml','continuity/src/**','continuity/test.mjs','continuity/deploy.mjs','continuity/Cargo.toml']
 permissions:
   contents: read
 concurrency: final-continuity
@@ -21,7 +21,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: cached
         with:
           path: |
             ~/.cache/solana
@@ -36,20 +37,17 @@ jobs:
           echo "$RUNNER_TEMP/solana-release/bin" >> "$GITHUB_PATH"
           solana --version
           cargo build-sbf --tools-version v1.58 --arch v3
-      - name: Verify network and deploy disposable test program
-        env:
-          RPC: https://edgenet.solana.com
-        run: |
-          set -e
-          umask 077
-          key="$RUNNER_TEMP/disposable.json"
-          solana-keygen new --silent --no-bip39-passphrase -o "$key"
-          sol() { solana -u "$RPC" -k "$key" "$@"; }
-          test "$(sol genesis-hash)" = wnK3YuJPu95kQmNkCsSNZVphQBANPDxqXVrwBQndFWk
-          sol airdrop 5
-          sol program deploy --skip-feature-verify --use-rpc --final target/deploy/continuity.so > "$RUNNER_TEMP/deploy.log" 2>&1 || { grep -E '^Error:|Program log:|ELF error|Program failed|LoaderError' "$RUNNER_TEMP/deploy.log" | head -c 500; exit 1; }
-          echo "PROGRAM=$(solana-keygen pubkey target/deploy/continuity-keypair.json)" >> "$GITHUB_ENV"
-      - name: Check rotation and payments
+      - uses: actions/cache/save@v4
+        if: steps.cached.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cache/solana
+            ~/.cargo/registry
+            continuity/target/sbpf*
+          key: continuity-linux-sbpf3-v158
+      - name: Deploy on Edgenet
         run: |
           npm install --ignore-scripts --no-audit --no-fund --no-save @solana/web3.js@1.98.4
-          node test.mjs
+          node deploy.mjs
+      - name: Check rotation and payments
+        run: node test.mjs
