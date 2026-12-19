@@ -1,5 +1,47 @@
 # Final Quantum Lab
 
+## Final Continuity
+
+A disposable Edgenet wallet keeps its address while changing the authority that may instruct it. The program derives the wallet PDA from the original Ed25519 public key and a fixed seed. That key remains in the derivation after rotation. Only the current signer field authorizes payments. Both authorities must sign the rotation transaction.
+
+The program holds test SOL directly. A separate SPL account is owned by the same PDA throughout. The fixture creates a zero-decimal test mint, issues 100 units and removes the mint authority. The transaction payer covers fees outside the wallet.
+
+| Stage | Authority | Spendable test SOL above rent | Remaining SOL budget | SPL units |
+| --- | --- | ---: | ---: | ---: |
+| Funded | Ed25519 | 0.010 | 0.003 | 100 |
+| Before rotation | Ed25519 | 0.009 | 0.002 | 100 |
+| After rotation | ML-DSA-44 | 0.009 | 0.002 | 100 |
+| After new signer pays | ML-DSA-44 | 0.007 | 0 | 99 |
+
+Signed simulations check missing incoming consent, retired signer SOL and SPL attempts, a payment one lamport over the remaining budget, and a one-lamport payment after exhaustion. Those simulations never broadcast. Each successful step checks the confirmed packet and signatures. Account snapshots verify the authority, SOL balance, budget and both SPL balances.
+
+### Scope and reproduction
+
+[Program](continuity/src/lib.rs) · [TxV2 integration test](continuity/test.mjs) · [Actions](https://github.com/SrMessiSOL/final-quantum-lab/actions/workflows/continuity.yml)
+
+Use **Actions → Final Continuity → Run workflow**. The default run uses the existing immutable program and fresh faucet-funded signers. Select redeploy to compile and deploy changed program code using a disposable Ed25519 deployer. Source edits alone do not change the deployed program. Both scripts pin the Edgenet genesis. No keys are retained. Only use test assets.
+
+This demonstrates planned rotation with both keys available. It cannot recover a lost key or convert a standalone Ed25519 account in place. The program relies on runtime signer checks and accepts any consenting new signer. The test specifically rotates to ML-DSA-44. The allowance is a cumulative SOL-only cap. The separate SPL operation pays one base unit per call without a cumulative token cap. This prototype is unaudited and funds remaining in the demo are disposable.
+
+### Confirmed receipts · 19 December 2026
+
+[Successful test run](https://github.com/SrMessiSOL/final-quantum-lab/actions/runs/50533614194) · [Wallet PDA](https://explorer.solana.com/address/FqpvrXLhCsLbP8U7u3rEvv9n3Dc2ZpLnSRp9NMzGN2a9?cluster=edgenet) · [Program](https://explorer.solana.com/address/DPFp295YMGy8LkXRhNDSW74RQj4DVYKYkiVhcVrQkjDD?cluster=edgenet)
+
+| Step | Slot | Bytes | Compute units |
+| --- | ---: | ---: | ---: |
+| [deploy](https://explorer.solana.com/tx/7905957deebb124308195c18a011d049c1065b8764044414a3db346f2dfe608c?cluster=edgenet) | 911107 | 518 | 2670 |
+| [freeze](https://explorer.solana.com/tx/b519119748ac075b6fbe1df7f77ca4aa49462f0619c4d4285b04a80a5af7ec14?cluster=edgenet) | 911123 | 221 | 2370 |
+| [initialize](https://explorer.solana.com/tx/2d6acb1f8d157c414009fc0c3b0c7b3417f7e1794b542bb56d3ad52d1fbc8ff8?cluster=edgenet) | 911443 | 269 | 5121 |
+| [fund SPL](https://explorer.solana.com/tx/601ed892fa67367a11cf2cb2c1a175829d05e64047139a76886b5d57994185fd?cluster=edgenet) | 911448 | 819 | 1353 |
+| [SOL 1000000](https://explorer.solana.com/tx/168b57857867fbee510700c69316cd458e246c85799b07d22f1517b9f1a4557c?cluster=edgenet) | 911457 | 259 | 3007 |
+| [rotate](https://explorer.solana.com/tx/dc8b7659ee29f4ec8be82edc3b8d2b879f0e3bca04c93fee567a483b643416b4?cluster=edgenet) | 911467 | 3985 | 2487 |
+| [SOL 2000000](https://explorer.solana.com/tx/2d67ac33f7f57c4e291962a502ce65720c9718cc333cfa89e42cb937e49e50f8?cluster=edgenet) | 911481 | 3928 | 3007 |
+| [SPL](https://explorer.solana.com/tx/42b4914ebe0e0b9abbc0d31e521823ce0dbde8558c4325eb971f3cf3454ba4c1?cluster=edgenet) | 911490 | 3986 | 4654 |
+
+The deployment and freeze confirmed in a separate run that subsequently failed to pass the address to the client. The linked successful lifecycle reused that deployment. Explorer links depend on cluster history retention.
+
+## Sponsored transfers
+
 Can one ML-DSA-44 account sponsor a Solana transfer from a second ML-DSA-44 account? On [Edgenet](https://edgenet.solana.com/), yes. The sender and fee payer each sign the same V2 message. This tests fee sponsorship, not a threshold wallet.
 
 ## First confirmed run · 19 December 2026
