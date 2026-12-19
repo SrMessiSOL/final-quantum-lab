@@ -1,6 +1,11 @@
 name: Final Continuity
 on:
   workflow_dispatch:
+    inputs:
+      redeploy:
+        description: Build and deploy a fresh immutable test program
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['.github/workflows/continuity.yml','continuity/src/**','continuity/test.mjs','continuity/deploy.mjs','continuity/Cargo.toml']
@@ -10,6 +15,8 @@ concurrency: final-continuity
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      PROGRAM: DPFp295YMGy8LkXRhNDSW74RQj4DVYKYkiVhcVrQkjDD
     timeout-minutes: 12
     defaults:
       run:
@@ -21,7 +28,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - uses: actions/cache/restore@v4
+      - if: inputs.redeploy
+        uses: actions/cache/restore@v4
         id: cached
         with:
           path: |
@@ -30,6 +38,7 @@ jobs:
             continuity/target/sbpf*
           key: continuity-linux-sbpf3-v158
       - name: Install Agave and compile
+        if: inputs.redeploy
         run: |
           set -eo pipefail
           curl -fsSL --retry 2 https://github.com/anza-xyz/agave/releases/download/v3.1.8/solana-release-x86_64-unknown-linux-gnu.tar.bz2 | tar -xj -C "$RUNNER_TEMP"
@@ -38,16 +47,18 @@ jobs:
           solana --version
           cargo build-sbf --tools-version v1.58 --arch v3
       - uses: actions/cache/save@v4
-        if: steps.cached.outputs.cache-hit != 'true'
+        if: inputs.redeploy && steps.cached.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.cache/solana
             ~/.cargo/registry
             continuity/target/sbpf*
           key: continuity-linux-sbpf3-v158
-      - name: Deploy on Edgenet
+      - name: Install SDK
         run: |
           npm install --ignore-scripts --no-audit --no-fund --no-save @solana/web3.js@1.98.4
-          node deploy.mjs
+      - name: Deploy on Edgenet
+        if: inputs.redeploy
+        run: node deploy.mjs
       - name: Check rotation and payments
         run: node test.mjs
