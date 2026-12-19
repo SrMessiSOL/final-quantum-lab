@@ -1,0 +1,23 @@
+name: TxV2 compatibility
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/matrix.yml', 'matrix.mjs']
+permissions:
+  contents: read
+concurrency: edgenet-matrix
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: node matrix.mjs
+      - run: npm install --ignore-scripts --no-audit --no-fund --no-save @solana/web3.js@1.98.4
+      - run: node matrix.mjs --live
