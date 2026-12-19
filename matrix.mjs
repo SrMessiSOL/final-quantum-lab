@@ -134,6 +134,6 @@ if(!process.argv.includes('--live')){
   const setup=(i,owner,amount)=>[[3,[0,i],cat(u32(0),u64(rent+amount),u64(165),token)],[4,[i,5],cat(bytes(18),owner.address)]]
   const amounts=async()=>Promise.all([x,y].map(async k=>(await rpc('getTokenAccountBalance',new PublicKey(k.address).toBase58(),confirmed)).value.amount))
   await run('wrap',[ed,x,y],[],[system,token,mint],[...setup(1,b,2000000),...setup(2,a,0)],async()=>assert.deepEqual(await amounts(),['2000000','0']))
-  await run('SPL',[a,b],[x.address,y.address],[token,mint],[[4,[2,5,3,1],cat(bytes(12),u64(1000000),bytes(9))]],async()=>assert.deepEqual(await amounts(),['1000000','1000000']))
+  await run('SPL',[a,b],[x.address,y.address],[token],[[4,[2,3,1],cat(bytes(3),u64(1000000))]],async()=>assert.deepEqual(await amounts(),['1000000','1000000']))
  })
 }
