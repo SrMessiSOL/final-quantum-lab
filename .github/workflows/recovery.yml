@@ -1,0 +1,57 @@
+name: Solana guardian recovery
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['recovery/**','.github/workflows/recovery.yml']
+permissions:
+  contents: read
+concurrency: solana-recovery
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: recovery
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/cache/restore@v4
+        id: cached
+        with:
+          path: |
+            ~/.cache/solana
+            ~/.cargo/registry
+            recovery/target/sbpf*
+          key: recovery-linux-sbpf3-v158
+      - name: Install Agave and compile
+        run: |
+          set -eo pipefail
+          curl -fsSL --retry 2 https://github.com/anza-xyz/agave/releases/download/v3.1.8/solana-release-x86_64-unknown-linux-gnu.tar.bz2 | tar -xj -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/solana-release/bin:$PATH"
+          echo "$RUNNER_TEMP/solana-release/bin" >> "$GITHUB_PATH"
+          solana --version
+          cargo build-sbf --tools-version v1.58 --arch v3
+      - uses: actions/cache/save@v4
+        if: steps.cached.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cache/solana
+            ~/.cargo/registry
+            recovery/target/sbpf*
+          key: recovery-linux-sbpf3-v158
+      - name: Install SDK
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --no-save @solana/web3.js@1.98.4
+      - name: Deploy on Edgenet
+        run: |
+          cp target/deploy/recovery.so target/deploy/continuity.so
+          cp ../continuity/deploy.mjs deploy.mjs
+          node deploy.mjs
+      - name: Check cancellations, expiry, sequential recovery and spending
+        run: node test.mjs
